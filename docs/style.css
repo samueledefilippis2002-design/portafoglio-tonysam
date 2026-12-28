@@ -21,6 +21,8 @@ section{padding-block:40px}section.zone{background:var(--zone)}section.hero{padd
 .intro{margin:10px 0 26px}.row{display:flex;gap:12px;justify-content:space-between;align-items:baseline}.row>:last-child{flex:none;text-align:end}
 .cls{padding-block:20px;border-top:1px solid var(--line)}.cls .row+.row{margin-top:6px}
 .bar{height:10px;margin-block:8px 0;background:var(--line);border-radius:5px}.bar i{display:block;height:100%;background:var(--blue);border-radius:5px}.cls .bar{margin-bottom:10px}
+.pie{display:grid;grid-template-columns:300px minmax(0,1fr);gap:clamp(28px,6vw,72px);align-items:center;margin-top:26px}.pie svg{width:100%;display:block}.pie path{stroke:var(--zone);stroke-width:1.5;stroke-linejoin:round}.pie [data-slice]{transition:opacity .15s}.pie .off{opacity:.3}
+.pie ul{list-style:none;margin:0;padding:0}.pie li{padding:11px 0;border-top:1px solid var(--line)}.pie li:first-child{border:0}.pie li>:first-child{padding-inline-start:22px;text-indent:-22px}.pie li i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:10px}
 .bars{display:grid;gap:18px;margin-top:22px}
 table{width:100%;border-collapse:collapse;margin-top:16px}th,td{padding:12px 0;border-top:1px solid var(--line);text-align:end;font-weight:400;vertical-align:baseline}thead th{border:0;color:var(--dim);font-size:14px}
 th:first-child,td:first-child{text-align:start}td{white-space:nowrap}td+td,th+th,th+td{padding-inline-start:12px}th small{display:block}tr.sum>*{font-weight:600;border-top:2px solid var(--ink)}
@@ -37,5 +39,6 @@ input,select{min-height:44px;width:100%;border:1px solid var(--edge);border-radi
 ol.how{padding-inline-start:20px;margin:12px 0;display:grid;gap:6px}
 [hidden]{display:none!important}
 #toast{position:fixed;inset:auto 16px 20px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:8px;z-index:9}
+@media(max-width:700px){.pie{grid-template-columns:1fr}.pie svg{max-width:250px;margin:auto}}
 @media(max-width:600px){table{font-size:14px}h1{font-size:30px}.pick{grid-template-columns:minmax(0,1fr) auto}.pick select{grid-column:1/-1}}
 #door{padding-block:15vh 40px;display:grid;gap:18px;max-width:420px;margin:auto;padding-inline:16px}#door .btn{justify-content:center}#doorerr{color:var(--bad)}#boot{padding-block:40px}

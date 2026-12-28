@@ -17,13 +17,26 @@ const list = o => Object.entries(o || {}).map(([id, v]) => ({ id, ...v })), max 
 function derive(moves, deps, instruments) {
   const C = Core.compute({ moves, deposits: deps, instruments }), all = C.cost + C.cash, g = {};
   for (const p of C.open) (g[p.inst.cls] ||= []).push(p);
-  const groups = Object.entries(g).map(([c, l]) => ({ n: CLS[c] || c, l: l.sort((x, y) => y.cost - x.cost), v: l.reduce((t, p) => t + p.cost, 0) })).sort((x, y) => y.v - x.v);
-  if (Math.abs(C.cash) >= .01) groups.push({ n: 'Cassa non ancora investita', l: [], v: C.cash });
+  const groups = Object.entries(g).map(([c, l]) => ({ c, n: CLS[c] || c, l: l.sort((x, y) => y.cost - x.cost), v: l.reduce((t, p) => t + p.cost, 0) })).sort((x, y) => y.v - x.v);
+  if (Math.abs(C.cash) >= .01) groups.push({ c: 'cassa', n: 'Cassa non ancora investita', l: [], v: C.cash });
   return { C, all, groups, k: Core.costs(moves), paid: C.shares.paid, a: C.shares.paidA, b: C.shares.paidB, moves, deps };
 }
 const lastDate = () => S.config.main?.upTo || max([...D.moves, ...D.deps].map(x => x.date));
 const split = (a, b) => `<div class="split">${[[D.conf.a, a], [D.conf.b, b]].map(([n, v]) => `<div style="flex:${Math.max(.01, v / (a + b) || 0)} 1 0">${esc(n)}, ${pct(v / (a + b))}<b>${eur(v)}</b></div>`).join('')}</div>`;
 const bar = v => `<div class="bar"><i style="width:${Math.max(0, Math.min(100, v * 100))}%"></i></div>`;
+
+// Torta con legenda: ogni categoria ha sempre lo stesso colore. Le voci negative restano solo in legenda.
+const COLOR = { etf: '#257de0', azioni: '#f47230', obbligazioni: '#00b894', oro: '#f2a600', bitcoin: '#ee7fac', altro: '#008a17', cassa: '#98a1b5' };
+function pie(groups, all) {
+  const tot = groups.reduce((t, g) => t + Math.max(0, g.v), 0), at = f => `${(100 * Math.sin(2 * Math.PI * f)).toFixed(3)} ${(-100 * Math.cos(2 * Math.PI * f)).toFixed(3)}`, color = g => COLOR[g.c] || COLOR.altro;
+  let from = 0;
+  const slices = groups.map((g, i) => {
+    const f = g.v / tot, to = from + f, tag = f >= .9999 ? '<circle r="100"' : `<path d="M0 0L${at(from)}A100 100 0 ${f > .5 ? 1 : 0} 1 ${at(to)}Z"`;
+    if (!(f > 0)) return ''; from = to;
+    return `${tag} fill="${color(g)}" data-slice="${i}"><title>${esc(g.n)}: ${eur(g.v)}, ${pct(g.v / all)}</title></${f >= .9999 ? 'circle' : 'path'}>`;
+  }).join('');
+  return `<div class="pie"><svg viewBox="-102 -102 204 204" role="img" aria-label="Torta con la divisione del portafoglio; i valori sono nell'elenco accanto">${slices}</svg><ul>${groups.map((g, i) => `<li class="row" data-slice="${i}"><span><i style="background:${color(g)}"></i>${esc(g.n)}</span><span><b>${eur(g.v)}</b> <small>${pct(g.v / all)}</small></span></li>`).join('')}</ul></div>`;
+}
 
 const VIEWS = {
   riepilogo() {
@@ -31,7 +44,7 @@ const VIEWS = {
     const recent = D.moves.filter(m => m.owner === 'fund').sort(Core.byDate).reverse().slice(0, 4);
     return `<section class="hero pad"><div class="big">${eur(D.paid)}</div><p>versati in tutto nel fondo, dati aggiornati al ${day(lastDate())}</p>${split(D.a, D.b)}</section>
     <section class="pad figs">${[['Investito in titoli', D.C.cost, 'Vedi gli investimenti', 'investimenti'], ['Cassa non investita', D.C.cash, 'Vedi i versamenti', 'versamenti'], ['Spese e imposte', D.k.total, 'Vedi le spese', 'spese']].map(([n, v, l, h]) => `<a class="fig" href="#${h}"><span class="dim">${n}</span><b>${eur(v)}</b><span>${l}</span></a>`).join('')}</section>
-    <section class="zone pad"><h2>Com'è diviso il portafoglio</h2><div class="bars">${D.groups.map(g => `<div><div class="row"><span>${esc(g.n)}</span><span><b>${eur(g.v)}</b> <small>${pct(g.v / D.all)}</small></span></div>${bar(g.v / D.all)}</div>`).join('')}</div></section>
+    <section class="zone pad"><h2>Com'è diviso il portafoglio</h2>${pie(D.groups, D.all)}</section>
     <section class="pad"><h2>Ultime operazioni</h2>${table(recent)}</section>`;
   },
   investimenti() {
@@ -214,6 +227,8 @@ document.addEventListener('input', e => {
   else if (t.id === 'm-a') W.a = t.value; else if (t.id === 'm-b') W.b = t.value; else if (t.id === 'm-date') W.date = t.value;
   if ($('#live')) $('#live').innerHTML = live();
 });
+// Passando su uno spicchio, o sulla sua riga, si evidenziano entrambi.
+document.addEventListener('pointerover', e => { const n = e.target.closest?.('[data-slice]')?.dataset.slice; for (const x of document.querySelectorAll('[data-slice]')) x.classList.toggle('off', n != null && x.dataset.slice !== n) });
 document.addEventListener('change', e => { if (e.target.id === 'file' && e.target.files.length) read(e.target.files) });
 for (const t of ['dragover', 'dragleave', 'drop']) document.addEventListener(t, e => { e.preventDefault(); const z = $('.drop'); z?.classList.toggle('over', t === 'dragover'); if (t === 'drop' && z && e.dataTransfer.files.length) read(e.dataTransfer.files) });
 addEventListener('hashchange', () => { const k = inLink(location.hash); if (k && k !== key) { key = k; W = null; load(); return } render(); scrollTo(0, 0) });
