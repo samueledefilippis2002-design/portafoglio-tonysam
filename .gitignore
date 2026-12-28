@@ -1,0 +1,7 @@
+.env*
+# I dati del portafoglio non devono mai finire qui
+*.csv
+*.xls
+*.xlsx
+dati-*.json
+portafoglio-*.json
