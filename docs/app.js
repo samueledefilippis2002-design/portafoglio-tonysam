@@ -71,7 +71,7 @@ function start() {
   <h2>Dove trovo il file</h2><ol class="how"><li>Apri l'app Trade Republic e vai sul tuo profilo, poi nei documenti.</li><li>Cerca lo storico delle transazioni e scegli l'esportazione in CSV.</li><li>Va bene anche tutto lo storico: i doppioni vengono scartati.</li></ol>
   <p class="note">Avete aggiunto soldi ma non hai un file? <button class="btn" data-money style="margin-inline-start:8px">Aggiungi un versamento</button></p>
   ${last ? `<p class="dim">Ultimo caricamento: ${esc(last.name)}, ${last.by ? 'di ' + esc(D.conf[last.by]) + ', ' : ''}${day(last.at.slice(0, 10))}, ${cnt(last.moves.length, 'operazione', 'operazioni')} e ${cnt(last.deposits.length, 'versamento', 'versamenti')}. <button class="btn" data-undo="${esc(last.id)}">Annulla questo caricamento</button></p>` : ''}
-  <h2 style="margin-top:36px">Copie e accesso</h2><p class="dim" style="margin-top:8px">Ogni tanto scarica una copia e conservala: per ripristinarla basta caricarla qui sopra. Contiene tutti i vostri dati, quindi tienila privata.</p><div class="chips"><button class="btn" data-copy>Scarica una copia</button><button class="btn" data-logout>Esci</button></div>`;
+  <h2 style="margin-top:36px">Copie dei dati</h2><p class="dim" style="margin-top:8px">Ogni tanto scarica una copia e conservala: per ripristinarla basta caricarla qui sopra. Contiene tutti i vostri dati, quindi tienila privata.</p><div class="chips"><button class="btn" data-copy>Scarica una copia</button></div><h2 style="margin-top:36px">Il tuo link personale</h2><p class="dim" style="margin-top:8px">Serve per aprire il sito da un altro dispositivo. Chi ha il link vede e modifica tutto, quindi non condividerlo.</p><div class="chips"><button class="btn" data-link>Copia il mio link</button><button class="btn" data-logout>Scollega questo dispositivo</button></div>`;
 }
 const opt = (o, v) => o.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
 const steps = (next, l) => `<div class="chips" style="margin-top:28px"><button class="btn main" data-step="${next}">${l}</button><button class="btn" data-cancel>Annulla</button></div>`;
@@ -157,7 +157,7 @@ async function save(b) {
   catch (x) { failed(x, b, 'Riprova a salvare') }
 }
 function done(o, m) { W = null; busy = false; location.hash = 'riepilogo'; take(o); toast(m); scrollTo(0, 0) }
-async function failed(x, b, label) { busy = false; b.disabled = false; b.textContent = label; if (x.code === 'accesso') { W = null; await load(); $('#loginerr').textContent = why(x) } else { if (x.code === 'conflitto') await load(); err(why(x)); toast(why(x)) } }
+async function failed(x, b, label) { busy = false; b.disabled = false; b.textContent = label; if (x.code === 'chiave') { W = null; await load() } else { if (x.code === 'conflitto') await load(); err(why(x)); toast(why(x)) } }
 async function undo(id, b) {
   if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tocca ancora per annullarlo'; return }
   if (busy) return; busy = true; b.disabled = true; const i = S.imports[id], ops = [['moves', i.moves], ['deposits', i.deposits], ['instruments', i.instruments]].flatMap(([c, l]) => l.map(x => ({ c, id: x, v: null })));
@@ -204,7 +204,7 @@ document.addEventListener('click', e => {
     }
     W.step = d.step; render(); scrollTo(0, 0);
   }
-  else if ('save' in d) save(b); else if ('restore' in d) doRestore(b); else if ('copy' in d) copy(); else if ('logout' in d) sb.auth.signOut({ scope: 'local' }).then(() => location.reload()); else if (d.undo) undo(d.undo, b);
+  else if ('save' in d) save(b); else if ('restore' in d) doRestore(b); else if ('copy' in d) copy(); else if ('logout' in d) { if (!d.sure) { d.sure = 1; b.textContent = 'Tocca ancora per scollegarlo' } else { keep(''); location.hash = ''; location.reload() } } else if ('link' in d) navigator.clipboard.writeText(location.href.split('#')[0] + '#chiave=' + key).then(() => toast('Link copiato. Dà accesso a tutti i dati: non condividerlo.'), () => toast('Il browser non permette di copiare.')); else if (d.undo) undo(d.undo, b);
 });
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
@@ -216,58 +216,45 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => { if (e.target.id === 'file' && e.target.files.length) read(e.target.files) });
 for (const t of ['dragover', 'dragleave', 'drop']) document.addEventListener(t, e => { e.preventDefault(); const z = $('.drop'); z?.classList.toggle('over', t === 'dragover'); if (t === 'drop' && z && e.dataTransfer.files.length) read(e.dataTransfer.files) });
-addEventListener('hashchange', () => { render(); scrollTo(0, 0) });
+addEventListener('hashchange', () => { const k = inLink(location.hash); if (k && k !== key) { key = k; W = null; load(); return } render(); scrollTo(0, 0) });
 
-/* Collegamento con Supabase: accesso, lettura e salvataggio */
-const conf = window.CONFIG || {}, sb = conf.url && conf.key ? supabase.createClient(conf.url, conf.key, { auth: { detectSessionInUrl: false, storageKey: 'portafoglio-comune' } }) : null;
-function unwrap({ data, error, status }) {
-  if (!error) return data;
-  if (status === 401 || error.code === 'PGRST301' || error.code === 'PGRST303') throw { code: 'accesso' };
-  if (error.code === '23514') throw { code: 'grande' };
-  throw { code: status ? 'server' : 'rete' };
-}
-async function user() {
-  const { data, error } = await sb.auth.getSession();
-  if (error && error.name === 'AuthRetryableFetchError') throw { code: 'rete' };
-  if (!data?.session) throw { code: 'accesso' };
-  return data.session.user;
-}
-async function fetchAll() {
-  const u = await user(), [m, s] = await Promise.all([sb.from('portafoglio_membri').select('who').eq('user_id', u.id), sb.from('portafoglio_stato').select('rev,data')]);
-  const mine = unwrap(m)[0], row = unwrap(s)[0];
-  if (!mine || !row) throw { code: 'membro' };
-  return { who: mine.who, ...row };
+/* Collegamento con Supabase: si entra con la chiave contenuta nel link personale */
+const conf = window.CONFIG || {}, KEEP = 'portafoglio-chiave';
+const inLink = t => t.match(/#chiave=([\w-]{40,100})$/)?.[1] || '';
+let key = inLink(location.hash);
+if (!key) try { key = localStorage.getItem(KEEP) || '' } catch { }
+function keep(v) { try { v ? localStorage.setItem(KEEP, v) : localStorage.removeItem(KEEP) } catch { } }
+async function rpc(name, body) {
+  let r; try { r = await fetch(`${conf.url}/rest/v1/rpc/portafoglio_${name}`, { method: 'POST', headers: { 'content-type': 'application/json', apikey: conf.key }, body: JSON.stringify({ chiave: key, ...body }), cache: 'no-store' }) } catch { throw { code: 'rete' } }
+  const o = await r.json().catch(() => null);
+  if (!r.ok) throw { code: o?.code === '23514' ? 'grande' : 'server' };
+  if (!o || o.errore) throw { code: o?.errore || 'chiave' };
+  return o;
 }
 // Salva tutto insieme, ma solo se nessun altro ha salvato dopo l'ultima lettura (rev).
-async function store(data) {
-  await user();
-  const row = unwrap(await sb.from('portafoglio_stato').update({ data }).eq('id', 1).eq('rev', rev).select('rev,data'))[0];
-  if (!row) throw { code: 'conflitto' };
-  return { who: me, ...row };
-}
-function commit(ops) {
+const store = nuovi => rpc('salva', { letta: rev, nuovi });
+async function commit(ops) {
   const data = structuredClone(S);
   for (const { c, id, v } of ops) if (v === null) delete data[c][id]; else data[c][id] = v;
   return store(data);
 }
 function take(o) { me = o.who; rev = o.rev; for (const c in S) S[c] = o.data[c] || {}; refresh() }
-const WHY = { accesso: 'La sessione è scaduta. Entra di nuovo.', conflitto: 'Nel frattempo qualcun altro ha salvato. Ho ricaricato i dati: annulla e ripeti il caricamento.', rete: 'Il sito non riesce a raggiungere i dati. Controlla la connessione; se funziona, il progetto Supabase potrebbe essere in pausa.', grande: 'I dati sono troppo grandi per essere salvati.', configurazione: 'Il sito non è ancora collegato: mancano indirizzo e chiave pubblica di Supabase nel file config.js.', membro: 'Questo utente non è collegato al portafoglio: esegui il file 2-accessi.sql in Supabase.', troppi: 'Troppi tentativi. Riprova tra qualche minuto.', password: 'Email o password sbagliata.' };
+const WHY = { chiave: 'Questo link non è valido, oppure è stato sostituito con uno nuovo.', conflitto: 'Nel frattempo qualcun altro ha salvato. Ho ricaricato i dati: annulla e ripeti il caricamento.', rete: 'Il sito non riesce a raggiungere i dati. Controlla la connessione; se funziona, il progetto Supabase potrebbe essere in pausa.', grande: 'I dati sono troppo grandi per essere salvati.', configurazione: 'Il sito non è ancora collegato: mancano indirizzo e chiave pubblica di Supabase nel file config.js.' };
 const why = x => WHY[x?.code] || 'Qualcosa non ha funzionato. Riprova tra poco.';
-function show(id) { for (const x of ['site', 'login', 'boot']) $('#' + x).hidden = x !== id }
+function show(id) { for (const x of ['site', 'door', 'boot']) $('#' + x).hidden = x !== id }
 async function load() {
-  try { if (!sb) throw { code: 'configurazione' }; const o = await fetchAll(); show('site'); take(o) }
+  if (!conf.url || !conf.key) { show('boot'); $('#boot').textContent = why({ code: 'configurazione' }); return }
+  if (!key) return show('door');
+  try { const o = await rpc('apri'); keep(key); show('site'); take(o) }
   catch (x) {
-    if (x.code === 'membro') { await sb.auth.signOut({ scope: 'local' }); show('login'); $('#loginerr').textContent = why(x) }
-    else if (x.code === 'accesso') { show('login'); $('#email').focus() }
+    if (x.code === 'chiave') { key = ''; keep(''); D = null; show('door'); $('#doorerr').textContent = why(x) }
     else if (D) toast(why(x)); else { show('boot'); $('#boot').textContent = why(x) }
   }
 }
-$('#login').addEventListener('submit', async e => {
-  e.preventDefault(); const b = $('#login .btn'); b.disabled = true; $('#loginerr').textContent = '';
-  const { error } = await sb.auth.signInWithPassword({ email: $('#email').value.trim(), password: $('#password').value });
-  if (error) $('#loginerr').textContent = why({ code: error.status === 429 ? 'troppi' : error.status === 400 ? 'password' : error.status ? 'server' : 'rete' });
-  else { $('#password').value = ''; await load() }
-  b.disabled = false;
+$('#door').addEventListener('submit', async e => {
+  e.preventDefault(); $('#doorerr').textContent = ''; key = inLink($('#link').value.trim());
+  if (!key) return $('#doorerr').textContent = 'Incolla il link intero, compresa la parte dopo il simbolo #.';
+  $('#link').value = ''; await load();
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && D && !W && !busy) load() });
 load();

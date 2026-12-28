@@ -2,12 +2,12 @@
 <html lang="it"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src https://tascacxgwuydiugvhzuv.supabase.co; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
-<title>Portafoglio comune</title>
+<title>Portafoglio TonySam</title>
 <link rel="icon" href="icon.svg"><link rel="stylesheet" href="style.css"></head><body>
-<div id="site" hidden><header class="pad"><a class="logo" href="#riepilogo">Portafoglio comune</a><a class="btn" href="#carica">Carica un file</a></header>
+<div id="site" hidden><header class="pad"><a class="logo" href="#riepilogo">Portafoglio TonySam</a><a class="btn" href="#carica">Carica un file</a></header>
 <nav class="pad" aria-label="Sezioni"><a href="#riepilogo">Riepilogo</a><a href="#investimenti">Investimenti</a><a href="#versamenti">Versamenti</a><a href="#spese">Spese</a><a href="#operazioni">Operazioni</a><a href="#carica">Dati</a></nav>
 <main id="main"></main></div>
-<form id="login" hidden><h1>Portafoglio comune</h1><label>Email<input id="email" type="email" autocomplete="username" required></label><label>Password<input id="password" type="password" autocomplete="current-password" required></label><button class="btn">Entra</button><p id="loginerr" role="alert"></p></form>
+<form id="door" class="pad" hidden><h1>Portafoglio TonySam</h1><p class="dim">Questo dispositivo non è ancora collegato. Apri il tuo link personale, oppure incollalo qui.</p><label>Link personale<input id="link" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><button class="btn main">Apri</button><p id="doorerr" role="alert"></p></form>
 <p id="boot" class="pad" role="status">Carico…</p><div id="toast" role="status" hidden></div>
-<script src="config.js"></script><script src="vendor/supabase.js"></script><script src="core.js"></script><script src="import.js"></script><script src="app.js"></script>
+<script src="config.js"></script><script src="core.js"></script><script src="import.js"></script><script src="app.js"></script>
 </body></html>
